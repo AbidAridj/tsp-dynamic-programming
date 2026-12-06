@@ -1,4 +1,4 @@
-# Traveling Salesman Problem (TSP) — Algorithm Comparison
+# Traveling Salesman Problem (TSP) : Algorithm Comparison
 
 ## 1. Project Overview
 
