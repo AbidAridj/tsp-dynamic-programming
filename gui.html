@@ -2,477 +2,572 @@
 <html lang="fr">
 <head>
 <meta charset="UTF-8">
-<title>PVC — Brute Force vs Held-Karp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PVC — Visualiseur de graphe (Brute Force / Held-Karp)</title>
 <style>
   :root {
-    --bg1: #1e1b4b;
-    --bg2: #312e81;
-    --accent: #818cf8;
-    --accent2: #ec4899;
-    --reset-color: #ef4444;
-    --bf-color: #f59e0b;
-    --dp-color: #14b8a6;
-    --card-bg: rgba(255,255,255,0.06);
-    --text: #e5e7eb;
-    --muted: #9ca3af;
+    --bg: #f4f6fb;
+    --panel: #ffffff;
+    --text: #1b2333;
+    --text-dim: #5b6478;
+    --border: #e1e5ef;
+    --accent: #4f5dff;
+    --accent-2: #15c3b2;
+    --danger: #ff4f6d;
+    --cycle: #ff8a3d;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #10131d;
+      --panel: #1a1f2e;
+      --text: #eef1f8;
+      --text-dim: #9aa3b8;
+      --border: #2a3042;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #10131d;
+    --panel: #1a1f2e;
+    --text: #eef1f8;
+    --text-dim: #9aa3b8;
+    --border: #2a3042;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  body {
+  html, body {
+    height: 100%;
     margin: 0;
-    font-family: 'Segoe UI', system-ui, sans-serif;
-    background: linear-gradient(135deg, var(--bg1), var(--bg2));
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  body {
+    background: var(--bg);
     color: var(--text);
-    min-height: 100vh;
-    padding: 24px;
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   }
-  h1 {
-    text-align: center;
-    font-size: 1.8rem;
-    margin-bottom: 4px;
-    background: linear-gradient(90deg, #a78bfa, #22d3ee);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+  header {
+    padding: 22px 28px 14px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
   }
-  .subtitle { text-align:center; color: var(--muted); margin-bottom: 24px; }
+  header h1 { margin: 0; font-size: 22px; font-weight: 700; }
+  header p { margin: 4px 0 0; opacity: .9; font-size: 14px; }
 
-  .layout {
+  main {
     display: flex;
-    gap: 20px;
+    gap: 18px;
+    padding: 18px;
+    max-width: 1300px;
+    margin: 0 auto;
     flex-wrap: wrap;
-    align-items: flex-start;
   }
-  .card {
-    background: var(--card-bg);
-    border: 1px solid rgba(255,255,255,0.1);
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 18px 20px;
-    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 18px rgba(0,0,0,.06);
+    padding: 16px;
   }
-  .controls { flex: 1 1 320px; min-width: 300px; }
-  .graph-card { flex: 2 1 480px; min-width: 420px; text-align: center; }
-  .results-card { flex: 1 1 320px; min-width: 300px; }
+  .graph-panel { flex: 2 1 560px; min-width: 320px; }
+  .results-panel { flex: 1 1 320px; min-width: 300px; }
 
-  label { font-size: 0.85rem; color: var(--muted); display:block; margin-top:10px; }
-  input[type=number] {
-    width: 100%;
-    padding: 6px 8px;
-    border-radius: 8px;
-    border: 1px solid rgba(255,255,255,0.2);
-    background: rgba(255,255,255,0.08);
-    color: var(--text);
-    margin-top: 4px;
-  }
-  .row { display:flex; gap:10px; }
-  .row > div { flex:1; }
-
+  .toolbar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
   button {
-    cursor: pointer;
-    border: none;
+    font: inherit;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+    padding: 8px 14px;
     border-radius: 10px;
-    padding: 10px 14px;
+    cursor: pointer;
+    transition: transform .1s, background .15s;
+  }
+  button:hover { transform: translateY(-1px); }
+  button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  button.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    color: #fff;
+    border: none;
     font-weight: 600;
-    font-size: 0.9rem;
-    margin-top: 10px;
     width: 100%;
-    transition: transform 0.1s ease;
+    padding: 12px;
+    font-size: 15px;
+    margin-bottom: 8px;
   }
-  button:active { transform: scale(0.97); }
-  .btn-generate { background: var(--accent); color: #1e1b4b; }
-  .btn-custom { background: var(--accent2); color: #1e1b4b; }
-  .btn-reset { background: var(--reset-color); color: white; }
-  .btn-bf { background: var(--bf-color); color: #1e1b4b; }
-  .btn-dp { background: var(--dp-color); color: #06251f; }
-
-  hr { border: none; border-top: 1px solid rgba(255,255,255,0.1); margin: 14px 0; }
-
-  table.matrix { border-collapse: collapse; margin-top: 10px; font-size: 0.75rem; width:100%; }
-  table.matrix th, table.matrix td { border: 1px solid rgba(255,255,255,0.1); padding: 2px; text-align:center;}
-  table.matrix input {
-    width: 44px; padding: 2px; text-align:center; font-size:0.75rem;
-    background: rgba(255,255,255,0.08); color: var(--text); border: none; border-radius: 4px;
+  button.secondary {
+    background: var(--accent-2);
+    color: #06251f;
+    border: none;
+    font-weight: 600;
+    width: 100%;
+    padding: 12px;
+    font-size: 15px;
   }
+  button.danger { color: var(--danger); }
 
-  svg { background: rgba(0,0,0,0.25); border-radius: 12px; }
-  .city-label { fill: #e5e7eb; font-size: 13px; font-weight: 600; }
-  .edge { stroke: rgba(255,255,255,0.15); stroke-width: 1; }
-  .edge-label { fill: rgba(255,255,255,0.4); font-size: 9px; }
-  .tour-path {
-    fill: none;
-    stroke-width: 3;
-    stroke-dasharray: 8 4;
-    animation: dash 1.2s linear infinite;
+  #canvasWrap {
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border: 1.5px dashed var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+    touch-action: none;
   }
-  @keyframes dash { to { stroke-dashoffset: -24; } }
+  svg { width: 100%; height: 100%; display: block; cursor: crosshair; }
+  .edge { stroke: var(--text-dim); stroke-width: 2.5; }
+  .edge.cycle { stroke: var(--cycle); stroke-width: 4; }
+  .edge-weight { font-size: 12px; fill: var(--text-dim); pointer-events: none; user-select: none; font-weight: 600; }
+  .edge-weight.cycle { fill: var(--cycle); }
+  .node-circle { fill: var(--panel); stroke: var(--accent); stroke-width: 2.5; cursor: grab; }
+  .node-circle.selected { stroke: var(--accent-2); stroke-width: 4; }
+  .node-circle.start { stroke: var(--accent-2); stroke-width: 4; }
+  .node-circle.cycle { stroke: var(--cycle); fill: color-mix(in srgb, var(--cycle) 18%, var(--panel)); }
+  .node-label { fill: var(--text); font-weight: 700; font-size: 14px; pointer-events: none; user-select: none; }
 
-  .result-line { margin: 8px 0; padding: 10px; border-radius: 10px; font-size: 0.9rem; }
-  .result-bf { background: rgba(245,158,11,0.15); border-left: 4px solid var(--bf-color); }
-  .result-dp { background: rgba(20,184,166,0.15); border-left: 4px solid var(--dp-color); }
-  .tour-text { font-family: monospace; font-size: 0.8rem; word-break: break-all; color: var(--muted); }
-
-  .complexity-box { margin-top: 14px; font-size: 0.82rem; line-height: 1.5; }
-  .complexity-box b { color: var(--accent); }
-  .warning { color: #fca5a5; font-size: 0.8rem; margin-top: 8px; }
-  .hint { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+  .hint { font-size: 13px; color: var(--text-dim); margin-top: 8px; line-height: 1.4; }
+  .stat-row { display: flex; justify-content: space-between; font-size: 14px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .stat-row span:last-child { font-weight: 700; }
+  .formula {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin: 8px 0;
+    text-align: center;
+  }
+  .cycle-result {
+    background: color-mix(in srgb, var(--cycle) 12%, var(--panel));
+    border: 1px solid var(--cycle);
+    border-radius: 10px;
+    padding: 12px;
+    margin-top: 10px;
+    font-size: 14px;
+    word-break: break-word;
+  }
+  .warning {
+    background: color-mix(in srgb, var(--danger) 12%, var(--panel));
+    border: 1px solid var(--danger);
+    color: var(--danger);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 13px;
+    margin-top: 10px;
+  }
+  .empty-msg { color: var(--text-dim); font-size: 14px; text-align: center; padding: 20px 0; }
+  h3 { margin: 16px 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-dim); }
 </style>
 </head>
 <body>
+<header>
+  <h1>🧭 Voyageur de Commerce (PVC)</h1>
+  <p>Construisez le graphe (sommets + distances), puis comparez Brute Force (n!) et Held-Karp (n²·2ⁿ).</p>
+</header>
 
-<h1>Voyageur de Commerce (PVC)</h1>
-<p class="subtitle">Brute Force (n!) vs Held-Karp (programmation dynamique, n²·2ⁿ)</p>
-
-<div class="layout">
-
-  <!-- CONTROLES -->
-  <div class="card controls">
-    <h3>Paramètres</h3>
-    <div class="row">
-      <div>
-        <label>Nombre de villes (n)</label>
-        <input type="number" id="nCities" value="6" min="1" max="18">
-      </div>
-      <div>
-        <label>Seed (aléatoire)</label>
-        <input type="number" id="seed" value="42">
-      </div>
+<main>
+  <section class="panel graph-panel">
+    <div class="toolbar">
+      <button id="modeVertex" class="active">➕ Sommet</button>
+      <button id="modeEdge">🔗 Arête (distance)</button>
+      <button id="modeDelete">🗑️ Supprimer</button>
+      <button id="demoBtn">✨ Exemple</button>
+      <button id="resetBtn" class="danger">Réinitialiser</button>
     </div>
-    <div class="row">
-      <div>
-        <label>Distance min</label>
-        <input type="number" id="minD" value="10">
-      </div>
-      <div>
-        <label>Distance max</label>
-        <input type="number" id="maxD" value="100">
-      </div>
+    <div id="canvasWrap">
+      <svg id="canvas"></svg>
     </div>
+    <div class="hint" id="hint">Cliquez sur une zone vide pour ajouter une ville (le premier sommet créé = ville de départ, cerclée en vert).</div>
+  </section>
 
-    <button class="btn-generate" onclick="generateRandom()">Générer un graphe aléatoire</button>
-    <button class="btn-custom" onclick="buildCustomMatrix()">Créer mon propre graphe (vide)</button>
-
-    <h3 style="margin-top:16px;">Matrice des distances (éditable)</h3>
-    <div id="matrixContainer" style="overflow:auto; max-height:260px;"></div>
-
-    <hr>
-    <button class="btn-bf" onclick="runAlgorithm('bf')">Résoudre — Brute Force</button>
-    <button class="btn-dp" onclick="runAlgorithm('dp')">Résoudre — Held-Karp (DP)</button>
-    <button class="btn-reset" onclick="resetAll()">Réinitialiser</button>
-
-    <div class="complexity-box card" id="complexityBox"></div>
-  </div>
-
-  <!-- GRAPHE -->
-  <div class="card graph-card">
-    <h3>Visualisation du graphe</h3>
-    <svg id="graphSvg" viewBox="0 0 600 520" width="100%" height="480"></svg>
-  </div>
-
-  <!-- RESULTATS -->
-  <div class="card results-card">
-    <h3>Résultats</h3>
-    <div id="resultsContainer">
-      <p style="color:var(--muted);font-size:0.85rem;">Générez ou créez un graphe puis lancez un algorithme.</p>
+  <section class="panel results-panel">
+    <button class="primary" id="bfBtn">▶ Résoudre — Brute Force</button>
+    <button class="secondary" id="dpBtn">▶ Résoudre — Held-Karp (DP)</button>
+    <div id="results">
+      <p class="empty-msg">Construisez un graphe complet (toutes les distances), puis lancez un algorithme.</p>
     </div>
-  </div>
-
-</div>
+  </section>
+</main>
 
 <script>
-let n = 6;
-let matrix = [];
+(function(){
+  const svg = document.getElementById('canvas');
+  const hint = document.getElementById('hint');
+  const resultsEl = document.getElementById('results');
 
-const DEFAULTS = { n: 6, seed: 42, minD: 10, maxD: 100 };
+  let nodes = [];   // {id, label, x, y}  -- nodes[0] = ville de depart (0)
+  let edges = [];   // {a, b, w}
+  let mode = 'vertex';
+  let selectedForEdge = null;
+  let cycleHighlight = { nodes: new Set(), edges: new Set() };
+  let nextIndex = 0;
 
-// ---------- RNG reproductible (seed) ----------
-function mulberry32(seed) {
-  return function() {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  function label(i) {
+    let s = '';
+    i++;
+    while (i > 0) { i--; s = String.fromCharCode(65 + (i % 26)) + s; i = Math.floor(i / 26); }
+    return s;
+  }
+
+  function setMode(m) {
+    mode = m;
+    selectedForEdge = null;
+    ['modeVertex','modeEdge','modeDelete'].forEach(id => document.getElementById(id).classList.remove('active'));
+    document.getElementById('mode' + m.charAt(0).toUpperCase() + m.slice(1)).classList.add('active');
+    const hints = {
+      vertex: 'Cliquez sur une zone vide pour ajouter une ville. Glissez une ville pour la déplacer.',
+      edge: 'Cliquez une ville puis une seconde pour créer/éditer une distance. Double-clic sur une arête = modifier son poids.',
+      delete: 'Cliquez une ville ou une arête pour la supprimer.'
+    };
+    hint.textContent = hints[m];
+    render();
+  }
+  document.getElementById('modeVertex').onclick = () => setMode('vertex');
+  document.getElementById('modeEdge').onclick = () => setMode('edge');
+  document.getElementById('modeDelete').onclick = () => setMode('delete');
+
+  document.getElementById('resetBtn').onclick = () => {
+    nodes = []; edges = []; nextIndex = 0; selectedForEdge = null;
+    cycleHighlight = { nodes: new Set(), edges: new Set() };
+    resultsEl.innerHTML = '<p class="empty-msg">Construisez un graphe complet (toutes les distances), puis lancez un algorithme.</p>';
+    render();
   };
-}
 
-function generateMatrix(n, seed, minD, maxD) {
-  const rand = mulberry32(seed);
-  const m = Array.from({length:n}, () => Array(n).fill(0));
-  for (let i=0;i<n;i++){
-    for (let j=i+1;j<n;j++){
-      const d = minD + Math.floor(rand()*(maxD-minD+1));
-      m[i][j] = d; m[j][i] = d;
+  document.getElementById('demoBtn').onclick = () => {
+    nodes = []; edges = []; nextIndex = 0;
+    cycleHighlight = { nodes: new Set(), edges: new Set() };
+    const w = svg.clientWidth || 600, h = svg.clientHeight || 450;
+    const pts = [
+      ['A', w*0.5, h*0.15], ['B', w*0.2, h*0.45], ['C', w*0.35, h*0.85],
+      ['D', w*0.65, h*0.85], ['E', w*0.8, h*0.45]
+    ];
+    pts.forEach(([lab,x,y]) => nodes.push({id: lab, label: lab, x, y}));
+    nextIndex = pts.length;
+    const demoEdges = [
+      ['A','B',12],['A','C',29],['A','D',22],['A','E',13],
+      ['B','C',24],['B','D',21],['B','E',18],
+      ['C','D',15],['C','E',23],
+      ['D','E',19]
+    ];
+    demoEdges.forEach(([a,b,w]) => edges.push({a,b,w}));
+    resultsEl.innerHTML = '<p class="empty-msg">Exemple chargé (graphe complet, 5 villes) — lancez un algorithme.</p>';
+    render();
+  };
+
+  function findEdge(a,b) {
+    return edges.find(e => (e.a===a&&e.b===b)||(e.a===b&&e.b===a));
+  }
+
+  function addVertexAt(x,y) {
+    const id = label(nextIndex++);
+    nodes.push({ id, label: id, x, y });
+    render();
+  }
+
+  function deleteNode(id) {
+    nodes = nodes.filter(n => n.id !== id);
+    edges = edges.filter(e => e.a!==id && e.b!==id);
+    render();
+  }
+  function deleteEdgeBetween(a,b) {
+    edges = edges.filter(e => !((e.a===a&&e.b===b)||(e.a===b&&e.b===a)));
+    render();
+  }
+
+  function promptWeight(a,b,current) {
+    const val = prompt(`Distance entre ${a} et ${b} :`, current!=null ? current : '');
+    if (val === null) return null; // annule
+    const num = parseFloat(val);
+    if (isNaN(num) || num < 0) { alert("Veuillez entrer un nombre positif."); return null; }
+    return num;
+  }
+
+  function createOrEditEdge(a,b) {
+    const existing = findEdge(a,b);
+    const w = promptWeight(a,b, existing ? existing.w : null);
+    if (w === null) return;
+    if (existing) existing.w = w;
+    else edges.push({a,b,w});
+    render();
+  }
+
+  function onNodeClick(id) {
+    if (mode === 'edge') {
+      if (selectedForEdge === null) {
+        selectedForEdge = id;
+      } else if (selectedForEdge === id) {
+        selectedForEdge = null;
+      } else {
+        createOrEditEdge(selectedForEdge, id);
+        selectedForEdge = null;
+      }
+      render();
+    } else if (mode === 'delete') {
+      deleteNode(id);
     }
   }
-  return m;
-}
 
-function readN() {
-  const val = parseInt(document.getElementById('nCities').value);
-  if (!(val>=1 && val<=18)) { alert("n doit être entre 1 et 18."); return null; }
-  return val;
-}
+  // --- dragging ---
+  let dragId = null, dragMoved = false, dragStart = null;
 
-function generateRandom() {
-  const val = readN();
-  if (val===null) return;
-  n = val;
-  const seed = parseInt(document.getElementById('seed').value);
-  const minD = parseInt(document.getElementById('minD').value);
-  const maxD = parseInt(document.getElementById('maxD').value);
-
-  matrix = generateMatrix(n, seed, minD, maxD);
-  afterMatrixReady();
-}
-
-// ---------- Graphe personnalise (donne par le prof) ----------
-function buildCustomMatrix() {
-  const val = readN();
-  if (val===null) return;
-  n = val;
-
-  matrix = Array.from({length:n}, () => Array(n).fill(0));
-  afterMatrixReady();
-
-  document.getElementById('resultsContainer').innerHTML =
-    '<p style="color:var(--muted);font-size:0.85rem;">Matrice vide créée : remplissez les distances données par votre professeur dans le tableau à gauche, puis lancez un algorithme.</p>';
-}
-
-function afterMatrixReady() {
-  renderMatrixTable();
-  renderGraph(null, null);
-  updateComplexity();
-}
-
-// ---------- Reinitialisation ----------
-function resetAll() {
-  document.getElementById('nCities').value = DEFAULTS.n;
-  document.getElementById('seed').value = DEFAULTS.seed;
-  document.getElementById('minD').value = DEFAULTS.minD;
-  document.getElementById('maxD').value = DEFAULTS.maxD;
-
-  n = DEFAULTS.n;
-  matrix = [];
-
-  document.getElementById('matrixContainer').innerHTML = '';
-  document.getElementById('graphSvg').innerHTML = '';
-  document.getElementById('complexityBox').innerHTML = '';
-  document.getElementById('resultsContainer').innerHTML =
-    '<p style="color:var(--muted);font-size:0.85rem;">Générez ou créez un graphe puis lancez un algorithme.</p>';
-}
-
-// ---------- Table editable ----------
-function renderMatrixTable() {
-  const container = document.getElementById('matrixContainer');
-  let html = '<table class="matrix"><tr><th></th>';
-  for (let j=0;j<n;j++) html += `<th>${j}</th>`;
-  html += '</tr>';
-  for (let i=0;i<n;i++){
-    html += `<tr><th>${i}</th>`;
-    for (let j=0;j<n;j++){
-      const disabled = (i===j) ? 'disabled' : '';
-      html += `<td><input type="number" value="${matrix[i][j]}" ${disabled}
-                onchange="updateCell(${i},${j},this.value)"></td>`;
+  function onPointerDown(e, id) {
+    e.stopPropagation();
+    dragId = id; dragMoved = false;
+    dragStart = { x: e.clientX, y: e.clientY };
+  }
+  svg.addEventListener('pointermove', (e) => {
+    if (dragId === null) return;
+    const dx = e.clientX - dragStart.x, dy = e.clientY - dragStart.y;
+    if (Math.abs(dx) > 4 || Math.abs(dy) > 4) {
+      dragMoved = true;
+      const rect = svg.getBoundingClientRect();
+      const n = nodes.find(n => n.id === dragId);
+      if (n) { n.x = e.clientX - rect.left; n.y = e.clientY - rect.top; render(); }
     }
-    html += '</tr>';
+  });
+  window.addEventListener('pointerup', () => {
+    if (dragId !== null && !dragMoved) onNodeClick(dragId);
+    dragId = null; dragStart = null;
+  });
+
+  svg.addEventListener('click', (e) => {
+    if (e.target !== svg) return;
+    if (mode !== 'vertex') return;
+    const rect = svg.getBoundingClientRect();
+    addVertexAt(e.clientX - rect.left, e.clientY - rect.top);
+  });
+
+  function render() {
+    svg.innerHTML = '';
+    const NS = 'http://www.w3.org/2000/svg';
+
+    edges.forEach(({a,b,w}) => {
+      const na = nodes.find(n => n.id === a), nb = nodes.find(n => n.id === b);
+      if (!na || !nb) return;
+      const key = [a,b].sort().join('|');
+      const isCycle = cycleHighlight.edges.has(key);
+
+      const line = document.createElementNS(NS, 'line');
+      line.setAttribute('x1', na.x); line.setAttribute('y1', na.y);
+      line.setAttribute('x2', nb.x); line.setAttribute('y2', nb.y);
+      line.setAttribute('class', 'edge' + (isCycle ? ' cycle' : ''));
+      line.style.cursor = 'pointer';
+      line.addEventListener('click', (e) => { e.stopPropagation(); if (mode === 'delete') deleteEdgeBetween(a,b); });
+      line.addEventListener('dblclick', (e) => { e.stopPropagation(); createOrEditEdge(a,b); });
+      svg.appendChild(line);
+
+      const mx = (na.x+nb.x)/2, my = (na.y+nb.y)/2;
+      const text = document.createElementNS(NS, 'text');
+      text.setAttribute('x', mx); text.setAttribute('y', my - 4);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('class', 'edge-weight' + (isCycle ? ' cycle' : ''));
+      text.textContent = w;
+      svg.appendChild(text);
+    });
+
+    nodes.forEach((n, idx) => {
+      const g = document.createElementNS(NS, 'g');
+      const circle = document.createElementNS(NS, 'circle');
+      circle.setAttribute('cx', n.x); circle.setAttribute('cy', n.y); circle.setAttribute('r', 20);
+      let cls = 'node-circle';
+      if (idx === 0) cls += ' start';
+      if (n.id === selectedForEdge) cls += ' selected';
+      if (cycleHighlight.nodes.has(n.id)) cls += ' cycle';
+      circle.setAttribute('class', cls);
+      circle.addEventListener('pointerdown', (e) => onPointerDown(e, n.id));
+      const text = document.createElementNS(NS, 'text');
+      text.setAttribute('x', n.x); text.setAttribute('y', n.y + 5);
+      text.setAttribute('text-anchor', 'middle');
+      text.setAttribute('class', 'node-label');
+      text.textContent = n.label;
+      g.appendChild(circle); g.appendChild(text);
+      svg.appendChild(g);
+    });
   }
-  html += '</table>';
-  container.innerHTML = html;
-}
 
-function updateCell(i,j,val) {
-  const v = Number(val) || 0;
-  matrix[i][j] = v;
-  matrix[j][i] = v; // on garde une matrice symetrique (PVC non-oriente)
-  renderMatrixTable();
-  renderGraph(null, null);
-}
-
-// ---------- Visualisation SVG ----------
-function cityPositions(n) {
-  const cx=300, cy=260, r=190;
-  const pos=[];
-  for (let i=0;i<n;i++){
-    const angle = (2*Math.PI*i/n) - Math.PI/2;
-    pos.push({x: cx + r*Math.cos(angle), y: cy + r*Math.sin(angle)});
+  // ---------------- PVC : construction de la matrice ----------------
+  function buildMatrix() {
+    const ids = nodes.map(n => n.id);
+    const n = ids.length;
+    const idxOf = Object.fromEntries(ids.map((id,i) => [id,i]));
+    const matrix = Array.from({length:n}, () => Array(n).fill(null));
+    for (let i=0;i<n;i++) matrix[i][i] = 0;
+    edges.forEach(({a,b,w}) => {
+      const i = idxOf[a], j = idxOf[b];
+      matrix[i][j] = w; matrix[j][i] = w;
+    });
+    return { matrix, ids };
   }
-  return pos;
-}
 
-function renderGraph(tour, color) {
-  const svg = document.getElementById('graphSvg');
-  if (!matrix.length) { svg.innerHTML = ''; return; }
-  const pos = cityPositions(n);
-  let html = '';
+  function missingPairs(matrix, ids) {
+    const n = matrix.length;
+    const missing = [];
+    for (let i=0;i<n;i++)
+      for (let j=i+1;j<n;j++)
+        if (matrix[i][j] === null) missing.push(`${ids[i]}-${ids[j]}`);
+    return missing;
+  }
 
-  for (let i=0;i<n;i++){
-    for (let j=i+1;j<n;j++){
-      html += `<line class="edge" x1="${pos[i].x}" y1="${pos[i].y}" x2="${pos[j].x}" y2="${pos[j].y}"/>`;
-      if (n<=9) {
-        const mx=(pos[i].x+pos[j].x)/2, my=(pos[i].y+pos[j].y)/2;
-        html += `<text class="edge-label" x="${mx}" y="${my}">${matrix[i][j]}</text>`;
+  // ---------------- Algorithmes ----------------
+  function solveBruteForce(m) {
+    const n = m.length;
+    if (n===1) return {cost:0, tour:[0,0]};
+    const indices = Array.from({length:n-1},(_,i)=>i+1);
+    let bestCost=Infinity, bestTour=null;
+
+    function permute(arr,l){
+      if (l===arr.length){
+        const tour=[0,...arr,0];
+        let cost=0;
+        for (let i=0;i<tour.length-1;i++) cost += m[tour[i]][tour[i+1]];
+        if (cost<bestCost){bestCost=cost; bestTour=tour;}
+        return;
+      }
+      for (let i=l;i<arr.length;i++){
+        [arr[l],arr[i]]=[arr[i],arr[l]];
+        permute(arr,l+1);
+        [arr[l],arr[i]]=[arr[i],arr[l]];
       }
     }
+    permute(indices,0);
+    return {cost:bestCost, tour:bestTour};
   }
 
-  if (tour) {
-    let d = `M ${pos[tour[0]].x} ${pos[tour[0]].y} `;
-    for (let k=1;k<tour.length;k++){
-      d += `L ${pos[tour[k]].x} ${pos[tour[k]].y} `;
+  function* combinations(arr,k){
+    const n=arr.length;
+    if (k>n) return;
+    const idx=Array.from({length:k},(_,i)=>i);
+    while(true){
+      yield idx.map(i=>arr[i]);
+      let i=k-1;
+      while(i>=0 && idx[i]===n-k+i) i--;
+      if (i<0) return;
+      idx[i]++;
+      for (let j=i+1;j<k;j++) idx[j]=idx[j-1]+1;
     }
-    html += `<path class="tour-path" d="${d}" stroke="${color}"/>`;
   }
 
-  for (let i=0;i<n;i++){
-    const isStart = i===0;
-    html += `<circle cx="${pos[i].x}" cy="${pos[i].y}" r="16"
-              fill="${isStart ? '#22d3ee' : '#4f46e5'}" stroke="white" stroke-width="2"/>`;
-    html += `<text class="city-label" x="${pos[i].x}" y="${pos[i].y+5}" text-anchor="middle">${i}</text>`;
+  function solveDP(m) {
+    const n = m.length;
+    if (n===1) return {cost:0, tour:[0,0]};
+    if (n===2) return {cost:m[0][1]+m[1][0], tour:[0,1,0]};
+
+    const key=(mask,j)=>mask+"_"+j;
+    const C = new Map([[key(1,0),0]]);
+    const parent = new Map();
+    const others = Array.from({length:n-1},(_,i)=>i+1);
+
+    for (let size=2; size<=n; size++){
+      for (const comb of combinations(others, size-1)){
+        let mask=1;
+        for (const c of comb) mask |= (1<<c);
+        for (const j of comb){
+          const prevMask = mask & ~(1<<j);
+          const candidates=[0, ...comb.filter(c=>c!==j)];
+          let bestCost=Infinity, bestI=-1;
+          for (const i of candidates){
+            const k=key(prevMask,i);
+            if (!C.has(k)) continue;
+            const cost = C.get(k) + m[i][j];
+            if (cost<bestCost){bestCost=cost; bestI=i;}
+          }
+          C.set(key(mask,j), bestCost);
+          parent.set(key(mask,j), bestI);
+        }
+      }
+    }
+
+    const fullMask = (1<<n)-1;
+    let bestCost=Infinity, bestLast=-1;
+    for (let j=1;j<n;j++){
+      const k=key(fullMask,j);
+      if (C.has(k)){
+        const cost = C.get(k) + m[j][0];
+        if (cost<bestCost){bestCost=cost; bestLast=j;}
+      }
+    }
+
+    let tour=[]; let mask=fullMask; let j=bestLast;
+    while (j!==0){
+      tour.push(j);
+      const prevJ = parent.get(key(mask,j));
+      mask = mask & ~(1<<j);
+      j = prevJ;
+    }
+    tour.push(0); tour.reverse(); tour.push(0);
+    return {cost:bestCost, tour};
   }
 
-  svg.innerHTML = html;
-}
+  function factorialBig(n) {
+    let r = 1n;
+    for (let i=2n; i<=BigInt(n); i++) r *= i;
+    return r;
+  }
 
-// ---------- Complexite ----------
-function factorialBig(n) {
-  let r = 1n;
-  for (let i=2n; i<=BigInt(n); i++) r *= i;
-  return r;
-}
-
-function updateComplexity() {
-  const permutations = n<=1 ? 1n : factorialBig(n-1);
-  const dpStates = n * n * Math.pow(2,n);
-  document.getElementById('complexityBox').innerHTML = `
-    <div><b>Brute Force</b> — O(n!)<br>
-      Permutations réelles testées (ville 0 fixe) : <b>${permutations.toLocaleString()}</b></div>
-    <div style="margin-top:8px;"><b>Held-Karp (DP)</b> — O(n²·2ⁿ)<br>
-      États calculés (approx.) : <b>${dpStates.toLocaleString()}</b></div>
-    ${n>10 ? '<div class="warning">⚠ Brute Force risque d\'être très lent au-delà de n=10.</div>' : ''}
-  `;
-}
-
-// ---------- Algorithmes ----------
-function solveBruteForce(m) {
-  const n = m.length;
-  if (n===1) return {cost:0, tour:[0,0]};
-  const indices = Array.from({length:n-1},(_,i)=>i+1);
-  let bestCost=Infinity, bestTour=null;
-
-  function permute(arr,l){
-    if (l===arr.length){
-      const tour=[0,...arr,0];
-      let cost=0;
-      for (let i=0;i<tour.length-1;i++) cost += m[tour[i]][tour[i+1]];
-      if (cost<bestCost){bestCost=cost; bestTour=tour;}
+  function solve(type) {
+    if (nodes.length === 0) {
+      resultsEl.innerHTML = '<p class="empty-msg">Ajoutez au moins une ville.</p>';
       return;
     }
-    for (let i=l;i<arr.length;i++){
-      [arr[l],arr[i]]=[arr[i],arr[l]];
-      permute(arr,l+1);
-      [arr[l],arr[i]]=[arr[i],arr[l]];
+    const { matrix, ids } = buildMatrix();
+    const n = matrix.length;
+    const missing = missingPairs(matrix, ids);
+
+    if (missing.length > 0) {
+      resultsEl.innerHTML = `
+        <div class="stat-row"><span>Villes (n)</span><span>${n}</span></div>
+        <div class="warning">⚠ Le graphe n'est pas complet (il manque ${missing.length} distance(s)) :<br>
+        ${missing.join(', ')}<br>
+        Le PVC nécessite une distance entre <em>chaque</em> paire de villes.</div>`;
+      return;
     }
-  }
-  permute(indices,0);
-  return {cost:bestCost, tour:bestTour};
-}
 
-function* combinations(arr,k){
-  const n=arr.length;
-  if (k>n) return;
-  const idx=Array.from({length:k},(_,i)=>i);
-  while(true){
-    yield idx.map(i=>arr[i]);
-    let i=k-1;
-    while(i>=0 && idx[i]===n-k+i) i--;
-    if (i<0) return;
-    idx[i]++;
-    for (let j=i+1;j<k;j++) idx[j]=idx[j-1]+1;
-  }
-}
-
-function solveDP(m) {
-  const n = m.length;
-  if (n===1) return {cost:0, tour:[0,0]};
-  if (n===2) return {cost:m[0][1]+m[1][0], tour:[0,1,0]};
-
-  const key=(mask,j)=>mask+"_"+j;
-  const C = new Map([[key(1,0),0]]);
-  const parent = new Map();
-  const others = Array.from({length:n-1},(_,i)=>i+1);
-
-  for (let size=2; size<=n; size++){
-    for (const comb of combinations(others, size-1)){
-      let mask=1;
-      for (const c of comb) mask |= (1<<c);
-      for (const j of comb){
-        const prevMask = mask & ~(1<<j);
-        const candidates=[0, ...comb.filter(c=>c!==j)];
-        let bestCost=Infinity, bestI=-1;
-        for (const i of candidates){
-          const k=key(prevMask,i);
-          if (!C.has(k)) continue;
-          const cost = C.get(k) + m[i][j];
-          if (cost<bestCost){bestCost=cost; bestI=i;}
-        }
-        C.set(key(mask,j), bestCost);
-        parent.set(key(mask,j), bestI);
-      }
+    if (type === 'bf' && n > 10) {
+      if (!confirm(`n=${n} : Brute Force peut être très lent (voire bloquer le navigateur). Continuer ?`)) return;
     }
-  }
 
-  const fullMask = (1<<n)-1;
-  let bestCost=Infinity, bestLast=-1;
-  for (let j=1;j<n;j++){
-    const k=key(fullMask,j);
-    if (C.has(k)){
-      const cost = C.get(k) + m[j][0];
-      if (cost<bestCost){bestCost=cost; bestLast=j;}
+    const start = performance.now();
+    const { cost, tour } = type === 'bf' ? solveBruteForce(matrix) : solveDP(matrix);
+    const elapsed = (performance.now() - start).toFixed(3);
+
+    cycleHighlight = { nodes: new Set(), edges: new Set() };
+    const tourLabels = tour.map(i => ids[i]);
+    tourLabels.forEach(id => cycleHighlight.nodes.add(id));
+    for (let i=0;i<tourLabels.length-1;i++){
+      const key = [tourLabels[i], tourLabels[i+1]].sort().join('|');
+      cycleHighlight.edges.add(key);
     }
+    render();
+
+    const permutations = n<=1 ? 1n : factorialBig(n-1);
+    const dpStates = n * n * Math.pow(2,n);
+    const label = type === 'bf' ? 'Brute Force' : 'Held-Karp (DP)';
+
+    resultsEl.innerHTML = `
+      <div class="stat-row"><span>Villes (n)</span><span>${n}</span></div>
+      <div class="stat-row"><span>Algorithme</span><span>${label}</span></div>
+      <h3>Complexité</h3>
+      <div class="formula">Brute Force — O(n!)<br>Permutations réelles (ville ${ids[0]} fixe) : <strong>${permutations.toLocaleString()}</strong></div>
+      <div class="formula">Held-Karp — O(n²·2ⁿ)<br>États calculés (approx.) : <strong>${dpStates.toLocaleString()}</strong></div>
+      <h3>Résultat</h3>
+      <div class="cycle-result">
+        🟠 Tour optimal : <strong>${tourLabels.join(' → ')}</strong><br>
+        Coût total : <strong>${cost}</strong><br>
+        Temps d'exécution : <strong>${elapsed} ms</strong>
+      </div>
+    `;
   }
 
-  let tour=[]; let mask=fullMask; let j=bestLast;
-  while (j!==0){
-    tour.push(j);
-    const prevJ = parent.get(key(mask,j));
-    mask = mask & ~(1<<j);
-    j = prevJ;
-  }
-  tour.push(0); tour.reverse(); tour.push(0);
-  return {cost:bestCost, tour};
-}
+  document.getElementById('bfBtn').onclick = () => solve('bf');
+  document.getElementById('dpBtn').onclick = () => solve('dp');
 
-// ---------- Lancement ----------
-function runAlgorithm(type) {
-  if (!matrix.length) { alert("Générez ou créez d'abord un graphe."); return; }
-
-  if (type==='bf' && n>10) {
-    if (!confirm(`n=${n} : Brute Force peut être très lent (voire bloquer le navigateur). Continuer ?`)) return;
-  }
-
-  const start = performance.now();
-  const {cost, tour} = type==='bf' ? solveBruteForce(matrix) : solveDP(matrix);
-  const elapsed = (performance.now() - start).toFixed(3);
-
-  const color = type==='bf' ? getComputedStyle(document.documentElement).getPropertyValue('--bf-color')
-                             : getComputedStyle(document.documentElement).getPropertyValue('--dp-color');
-  renderGraph(tour, color);
-
-  const label = type==='bf' ? 'Brute Force' : 'Held-Karp (DP)';
-  const cssClass = type==='bf' ? 'result-bf' : 'result-dp';
-
-  const div = document.createElement('div');
-  div.className = `result-line ${cssClass}`;
-  div.innerHTML = `<b>${label}</b> — n=${n}<br>
-    Coût optimal : <b>${cost}</b><br>
-    Temps : <b>${elapsed} ms</b><br>
-    Tour : <span class="tour-text">${tour.join(' → ')}</span>`;
-
-  const container = document.getElementById('resultsContainer');
-  if (container.querySelector('p')) container.innerHTML = '';
-  container.prepend(div);
-}
-
-// init : page vide, en attente d'une action
-resetAll();
+  render();
+})();
 </script>
 </body>
 </html>
